@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Http\JsonResponse;
@@ -66,12 +67,54 @@ class ClientAlertsController extends Controller
                 'آخر_دخول' => $u->last_login_at?->toIso8601String(),
             ]);
 
+        $activeCampaigns = Campaign::query()
+            ->where('status', 'active')
+            ->whereNotNull('daily_budget')
+            ->where('daily_budget', '>', 0)
+            ->with(['user:id,name,email,customer_tier'])
+            ->orderBy('id')
+            ->limit(300)
+            ->get();
+
+        $userIds = $activeCampaigns->pluck('user_id')->unique()->filter()->values();
+        $balances = $userIds->isEmpty()
+            ? collect()
+            : Wallet::query()->whereIn('user_id', $userIds->all())->pluck('balance', 'user_id');
+
+        $campaignsAtRisk = $activeCampaigns
+            ->filter(function (Campaign $camp) use ($balances): bool {
+                $user = $camp->user;
+                if (! $user instanceof User || ! $user->hasRole('customer')) {
+                    return false;
+                }
+                if ($user->customer_tier === 'vvip') {
+                    return false;
+                }
+                $bal = (float) ($balances[$camp->user_id] ?? 0);
+                $daily = (float) $camp->daily_budget;
+
+                return $daily > 0 && $bal < $daily;
+            })
+            ->take(100)
+            ->values()
+            ->map(fn (Campaign $c) => [
+                'نوع' => 'حملة_رصيد_غير_كافٍ',
+                'campaign_id' => $c->id,
+                'اسم_الحملة' => $c->name,
+                'user_id' => $c->user_id,
+                'العميل' => $c->user?->name,
+                'البريد' => $c->user?->email,
+                'رصيد_المحفظة' => (float) ($balances[$c->user_id] ?? 0),
+                'الميزانية_اليومية' => (float) $c->daily_budget,
+            ]);
+
         return response()->json([
             'success' => true,
             'data' => [
                 'رصيد_صفر_أو_سالب' => $zero,
                 'رصيد_منخفض' => $low,
                 'عملاء_غير_نشطين' => $inactive,
+                'حملات_خطر_الاستمرار' => $campaignsAtRisk,
             ],
             'meta' => [
                 'عتبة_الرصيد_المنخفض' => $threshold,

@@ -9,6 +9,7 @@ use App\Jobs\SendNotificationJob;
 use App\Models\Campaign;
 use App\Models\CampaignInsight;
 use App\Models\AdAccount;
+use App\Services\EmployeeCampaignPayloadService;
 use App\Services\Meta\MetaCampaignGraphService;
 use App\Services\TaskAutomationService;
 use App\Services\Meta\MetaInsightsSyncService;
@@ -19,66 +20,9 @@ use Illuminate\Validation\ValidationException;
 
 class CampaignManagementController extends Controller
 {
-    private function applyInsightAggregates(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
-    {
-        return $query
-            ->withSum('insights as insights_sum_clicks', 'clicks')
-            ->withSum('insights as insights_sum_impressions', 'impressions')
-            ->withSum('insights as insights_sum_spend', 'spend')
-            ->withSum('insights as insights_sum_reach', 'reach')
-            ->withSum('insights as insights_sum_conversions', 'conversions');
-    }
-
-    private function loadInsightAggregates(Campaign $campaign): void
-    {
-        $campaign->loadSum('insights as insights_sum_clicks', 'clicks');
-        $campaign->loadSum('insights as insights_sum_impressions', 'impressions');
-        $campaign->loadSum('insights as insights_sum_spend', 'spend');
-        $campaign->loadSum('insights as insights_sum_reach', 'reach');
-        $campaign->loadSum('insights as insights_sum_conversions', 'conversions');
-    }
-
-    private function serialize(Campaign $c): array
-    {
-        $c->loadMissing(['user:id,name,email', 'adAccount', 'campaignType']);
-
-        return [
-            'id' => $c->id,
-            'user_id' => $c->user_id,
-            'customer_name' => $c->user?->name,
-            'customer_email' => $c->user?->email,
-            'ad_account_id' => $c->ad_account_id,
-            'campaign_type_id' => $c->campaign_type_id,
-            'campaign_type' => $c->campaignType ? [
-                'id' => $c->campaignType->id,
-                'name' => $c->campaignType->name,
-                'display_name' => $c->campaignType->display_name ?? $c->campaignType->name,
-            ] : null,
-            'name' => $c->name,
-            'description' => $c->description,
-            'budget' => (float) $c->budget,
-            'daily_budget' => $c->daily_budget !== null ? (float) $c->daily_budget : null,
-            'start_date' => $c->start_date?->toDateString(),
-            'end_date' => $c->end_date?->toDateString(),
-            'status' => $c->status,
-            'meta_link' => $c->meta_link,
-            'meta_campaign_id' => $c->meta_campaign_id,
-            'last_synced_at' => $c->last_synced_at?->toIso8601String(),
-            'reject_reason' => $c->rejection_reason,
-            'clicks' => (int) ($c->insights_sum_clicks ?? 0),
-            'impressions' => (int) ($c->insights_sum_impressions ?? 0),
-            'meta_insights_spend' => (float) ($c->insights_sum_spend ?? 0),
-            'reach' => (int) ($c->insights_sum_reach ?? 0),
-            'conversions' => (int) ($c->insights_sum_conversions ?? 0),
-            'spend' => (float) ($c->amount_spent ?? 0),
-            'created_at' => $c->created_at?->toIso8601String(),
-            'updated_at' => $c->updated_at?->toIso8601String(),
-        ];
-    }
-
     public function index(Request $request): JsonResponse
     {
-        $query = $this->applyInsightAggregates(
+        $query = EmployeeCampaignPayloadService::applyToQuery(
             Campaign::query()->with(['user:id,name,email', 'adAccount', 'campaignType'])
         );
 
@@ -104,7 +48,7 @@ class CampaignManagementController extends Controller
         // Newest requests first (demo / bulk updates must not hide fresh app submissions).
         $paginator = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
 
-        $data = collect($paginator->items())->map(fn (Campaign $c) => $this->serialize($c))->values();
+        $data = collect($paginator->items())->map(fn (Campaign $c) => EmployeeCampaignPayloadService::serialize($c))->values();
 
         return response()->json([
             'success' => true,
@@ -120,7 +64,7 @@ class CampaignManagementController extends Controller
 
     public function pending(): JsonResponse
     {
-        $items = $this->applyInsightAggregates(
+        $items = EmployeeCampaignPayloadService::applyToQuery(
             Campaign::query()
                 ->whereIn('status', ['pending_approval', 'pending_linking'])
                 ->with(['user:id,name,email', 'adAccount', 'campaignType'])
@@ -131,19 +75,19 @@ class CampaignManagementController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $items->map(fn (Campaign $c) => $this->serialize($c))->values(),
+            'data' => $items->map(fn (Campaign $c) => EmployeeCampaignPayloadService::serialize($c))->values(),
         ]);
     }
 
     public function show(int|string $id): JsonResponse
     {
-        $campaign = $this->applyInsightAggregates(
+        $campaign = EmployeeCampaignPayloadService::applyToQuery(
             Campaign::query()->with(['user:id,name,email', 'adAccount', 'campaignType'])
         )->findOrFail((int) $id);
 
         return response()->json([
             'success' => true,
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -178,14 +122,14 @@ class CampaignManagementController extends Controller
 
         $campaign->refresh();
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         event(new CampaignActivated((int) $campaign->id, (int) $request->user()->id, 'approve'));
 
         return response()->json([
             'success' => true,
             'message' => 'Campaign approved',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -206,7 +150,7 @@ class CampaignManagementController extends Controller
 
         $campaign->refresh();
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         SendNotificationJob::dispatch(
             (int) $campaign->user_id,
@@ -220,7 +164,7 @@ class CampaignManagementController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Campaign rejected',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -268,12 +212,12 @@ class CampaignManagementController extends Controller
         event(new CampaignActivated((int) $campaign->id, (int) $request->user()->id, 'complete_linking'));
 
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         return response()->json([
             'success' => true,
             'message' => 'Linking completed',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -315,12 +259,12 @@ class CampaignManagementController extends Controller
             }
         }
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         return response()->json([
             'success' => true,
             'message' => 'Campaign paused',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -344,12 +288,12 @@ class CampaignManagementController extends Controller
             }
         }
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         return response()->json([
             'success' => true,
             'message' => 'Campaign resumed',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -362,12 +306,12 @@ class CampaignManagementController extends Controller
         $campaign = Campaign::query()->findOrFail((int) $id);
         $campaign->update(['meta_link' => $data['meta_link']]);
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         return response()->json([
             'success' => true,
             'message' => 'Meta link set',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 
@@ -388,12 +332,12 @@ class CampaignManagementController extends Controller
         }
         $campaign->refresh();
         $campaign->load(['user:id,name,email', 'adAccount', 'campaignType']);
-        $this->loadInsightAggregates($campaign);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($campaign);
 
         return response()->json([
             'success' => true,
             'message' => 'Insights synced',
-            'data' => $this->serialize($campaign),
+            'data' => EmployeeCampaignPayloadService::serialize($campaign),
         ]);
     }
 

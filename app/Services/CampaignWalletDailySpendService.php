@@ -7,7 +7,9 @@ use App\Models\Campaign;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class CampaignWalletDailySpendService
@@ -47,6 +49,48 @@ class CampaignWalletDailySpendService
         return $charged;
     }
 
+    private static function daysUntilCampaignEnd(Campaign $campaign, CarbonInterface $onDay): ?int
+    {
+        $end = $campaign->end_date;
+        if (! $end instanceof CarbonInterface) {
+            return null;
+        }
+        $endDay = $end->copy()->startOfDay();
+        $d = $onDay->copy()->startOfDay();
+        if ($endDay->lt($d)) {
+            return 0;
+        }
+
+        return (int) $d->diffInDays($endDay);
+    }
+
+    /**
+     * Proactive warning when the wallet cannot cover the next daily charge near campaign end (non-VVIP).
+     */
+    private static function maybeWarnInsufficientContinuation(Campaign $campaign, User $user, float $balance, float $daily, string $dateStr): void
+    {
+        $isVvip = $user->customer_tier === 'vvip' && $user->hasRole('customer');
+        if ($isVvip || $daily <= 0 || $balance >= $daily) {
+            return;
+        }
+        $onDay = Carbon::parse($dateStr)->startOfDay();
+        $daysLeft = self::daysUntilCampaignEnd($campaign, $onDay);
+        if ($daysLeft === null || $daysLeft > 1) {
+            return;
+        }
+        $cacheKey = 'campaign_balance_warn:'.$campaign->id;
+        if (Cache::has($cacheKey)) {
+            return;
+        }
+        Cache::put($cacheKey, true, now()->addHours(24));
+        SendNotificationJob::dispatch(
+            (int) $campaign->user_id,
+            'campaign_balance',
+            'الرصيد غير كافي لاستمرار الحملة',
+            'رصيد محفظتك لا يكفي لميزانية اليوم الكاملة لحملة «'.$campaign->name.'». يرجى الشحن لتفادي توقف الحملة.'
+        );
+    }
+
     private static function processCampaign(Campaign $campaign, string $dateStr): bool
     {
         $ref = sprintf('CAMP-DAILY-%d-%s', $campaign->id, $dateStr);
@@ -82,6 +126,10 @@ class CampaignWalletDailySpendService
 
             $isVvip = $user->customer_tier === 'vvip' && $user->hasRole('customer');
 
+            if (! $isVvip) {
+                self::maybeWarnInsufficientContinuation($campaign, $user, $balance, $daily, $dateStr);
+            }
+
             if ($isVvip) {
                 $charge = $daily;
             } else {
@@ -93,8 +141,8 @@ class CampaignWalletDailySpendService
                     SendNotificationJob::dispatch(
                         (int) $campaign->user_id,
                         'billing',
-                        'تم إيقاف الحملة مؤقتاً',
-                        'تعذّر خصم الميزانية اليومية الكاملة لحملة «'.$campaign->name.'» بسبب الرصيد. تم إيقاف الحملة حتى يتم الشحن.'
+                        'الرصيد غير كافي لاستمرار الحملة',
+                        'تعذّر خصم الميزانية اليومية الكاملة لحملة «'.$campaign->name.'». تم إيقاف الحملة مؤقتاً حتى يتم الشحن.'
                     );
                 }
                 if ($charge <= 0) {

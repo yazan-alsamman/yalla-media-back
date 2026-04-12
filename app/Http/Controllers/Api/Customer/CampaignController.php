@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AdAccount;
 use App\Models\Campaign;
 use App\Models\CampaignInsight;
+use App\Models\User;
+use App\Models\Wallet;
 use App\Events\CampaignCreated;
 use App\Services\Meta\MetaInsightsSyncService;
 use App\Services\TaskAutomationService;
@@ -88,7 +90,33 @@ class CampaignController extends Controller
         return (int) $today->diffInDays($endDay);
     }
 
-    private function campaignToArray(Campaign $c): array
+    private function walletBalanceForUserId(int $userId): float
+    {
+        $w = Wallet::query()->where('user_id', $userId)->first();
+
+        return $w ? (float) $w->balance : 0.0;
+    }
+
+    /**
+     * Active campaign cannot afford next daily charge (non-VVIP customers only).
+     */
+    private function insufficientBalanceForContinuation(Campaign $c, float $walletBalance, User $customer): bool
+    {
+        if ($c->status !== 'active') {
+            return false;
+        }
+        $daily = (float) ($c->daily_budget ?? 0);
+        if ($daily <= 0) {
+            return false;
+        }
+        if ($customer->customer_tier === 'vvip' && $customer->hasRole('customer')) {
+            return false;
+        }
+
+        return $walletBalance < $daily;
+    }
+
+    private function campaignToArray(Campaign $c, float $customerWalletBalance, User $customer): array
     {
         $platform = strtolower((string) ($c->adAccount?->platform ?? 'facebook'));
         if ($platform === '') {
@@ -116,6 +144,7 @@ class CampaignController extends Controller
                 'name' => $c->campaignType->name,
                 'display_name' => $c->campaignType->display_name ?? $c->campaignType->name,
             ] : null,
+            'insufficient_balance_for_continuation' => $this->insufficientBalanceForContinuation($c, $customerWalletBalance, $customer),
         ];
     }
 
@@ -135,7 +164,9 @@ class CampaignController extends Controller
             $query->whereIn('status', $statuses);
         }
 
-        $data = $query->get()->map(fn (Campaign $c) => $this->campaignToArray($c))->values();
+        $user = $request->user();
+        $bal = $this->walletBalanceForUserId((int) $user->id);
+        $data = $query->get()->map(fn (Campaign $c) => $this->campaignToArray($c, $bal, $user))->values();
 
         return response()->json([
             'success' => true,
@@ -176,6 +207,25 @@ class CampaignController extends Controller
             $budget = $daily;
         }
 
+        $authUser = $request->user();
+        $wallet = Wallet::query()->firstOrCreate(
+            ['user_id' => $authUser->id],
+            [
+                'balance' => 0,
+                'total_deposited' => 0,
+                'total_spent' => 0,
+                'currency' => 'USD',
+            ]
+        );
+        $balance = (float) $wallet->balance;
+        // VVIP may run with negotiated balance rules; all other customers need full campaign budget available upfront.
+        $isVvip = $authUser->customer_tier === 'vvip' && $authUser->hasRole('customer');
+        if (! $isVvip && $balance < $budget) {
+            throw ValidationException::withMessages([
+                'budget' => ['رصيدك غير كافي لإنشاء هذه الحملة'],
+            ]);
+        }
+
         $start = $payload['start_date'] ?? now()->toDateString();
         $end = $payload['end_date'] ?? $start;
 
@@ -205,7 +255,7 @@ class CampaignController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Campaign created',
-            'data' => $this->campaignToArray($campaign),
+            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $authUser->id), $authUser),
         ], 201);
     }
 
@@ -218,9 +268,11 @@ class CampaignController extends Controller
             ->withSum('insights', 'impressions')
             ->findOrFail($id);
 
+        $user = $request->user();
+
         return response()->json([
             'success' => true,
-            'data' => $this->campaignToArray($campaign),
+            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $user->id), $user),
         ]);
     }
 
@@ -264,10 +316,12 @@ class CampaignController extends Controller
             TaskAutomationService::syncCampaignReviewTask($campaign);
         }
 
+        $user = $request->user();
+
         return response()->json([
             'success' => true,
             'message' => 'Campaign updated',
-            'data' => $this->campaignToArray($campaign),
+            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $user->id), $user),
         ]);
     }
 

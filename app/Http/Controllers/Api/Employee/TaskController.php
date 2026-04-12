@@ -13,6 +13,7 @@ use App\Models\TopUpRequest;
 use App\Models\User;
 use App\Jobs\SendNotificationJob;
 use App\Services\ActivityLogService;
+use App\Services\EmployeeCampaignPayloadService;
 use App\Services\TaskAutomationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -27,33 +28,9 @@ class TaskController extends Controller
         if (! $c) {
             return null;
         }
-        $c->loadMissing(['user:id,name,email', 'adAccount', 'campaignType']);
+        EmployeeCampaignPayloadService::loadAggregatesOnModel($c);
 
-        return [
-            'id' => $c->id,
-            'user_id' => $c->user_id,
-            'customer_name' => $c->user?->name,
-            'customer_email' => $c->user?->email,
-            'ad_account_id' => $c->ad_account_id,
-            'campaign_type_id' => $c->campaign_type_id,
-            'campaign_type' => $c->campaignType ? [
-                'id' => $c->campaignType->id,
-                'name' => $c->campaignType->name,
-                'display_name' => $c->campaignType->display_name ?? $c->campaignType->name,
-            ] : null,
-            'name' => $c->name,
-            'description' => $c->description,
-            'budget' => (float) $c->budget,
-            'daily_budget' => $c->daily_budget !== null ? (float) $c->daily_budget : null,
-            'start_date' => $c->start_date?->toDateString(),
-            'end_date' => $c->end_date?->toDateString(),
-            'status' => $c->status,
-            'meta_link' => $c->meta_link,
-            'meta_campaign_id' => $c->meta_campaign_id,
-            'reject_reason' => $c->rejection_reason,
-            'created_at' => $c->created_at?->toIso8601String(),
-            'updated_at' => $c->updated_at?->toIso8601String(),
-        ];
+        return EmployeeCampaignPayloadService::serialize($c);
     }
 
     private function serializeSubscriptionNested(?SubscriptionRequest $r): ?array

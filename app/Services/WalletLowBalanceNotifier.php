@@ -31,9 +31,9 @@ final class WalletLowBalanceNotifier
         NotificationController::notifyUser(
             $userId,
             'low_balance',
-            'Low wallet balance',
+            'رصيد المحفظة منخفض',
             sprintf(
-                'Your balance (%s) is at or below the threshold (%s). Top up to avoid campaign interruptions.',
+                'رصيدك الحالي %s عند أو تحت عتبة التنبيه (%s). يُنصح بالشحن لتفادي انقطاع الحملات.',
                 number_format($balance, 2),
                 number_format(self::threshold(), 2)
             )
