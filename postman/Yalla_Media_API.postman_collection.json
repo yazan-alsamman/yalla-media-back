@@ -1,0 +1,1176 @@
+{
+  "info": {
+    "name": "Yalla Media API",
+    "description": "Complete API collection for Yalla Media System - Advertising Campaign Management Platform integrated with Meta Ads.\n\n## Setup\n1. Set `base_url` variable to your API URL (default: http://localhost:8000/api)\n2. Register or login to get a token\n3. The token is automatically saved to the `token` variable\n\n## Default Test Accounts\n| Role | Email | Password |\n|------|-------|----------|\n| Super Admin | superadmin@yallamedia.com | password |\n| Admin | admin@yallamedia.com | password |\n| Employee | employee@yallamedia.com | password |\n| Accountant | accountant@yallamedia.com | password |\n| Customer | customer@yallamedia.com | password |\n| Linking Employee | linking@yallamedia.com | password |\n| Uploading Employee | uploading@yallamedia.com | password |\n| Accounting Employee | accounting@yallamedia.com | password |",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api" },
+    { "key": "token", "value": "" },
+    { "key": "user_id", "value": "" },
+    { "key": "customer_id", "value": "" },
+    { "key": "ad_account_id", "value": "" },
+    { "key": "campaign_id", "value": "" },
+    { "key": "receipt_id", "value": "" },
+    { "key": "notification_id", "value": "" },
+    { "key": "task_id", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "01. Auth",
+      "item": [
+        {
+          "name": "Register (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    pm.collectionVariables.set('user_id', json.data.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/register",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\",\n    \"phone\": \"+1234567890\",\n    \"platform\": \"web\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Super Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    pm.collectionVariables.set('user_id', json.data.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"superadmin@yallamedia.com\",\n    \"password\": \"password\",\n    \"platform\": \"web\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    pm.collectionVariables.set('customer_id', json.data.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"customer@yallamedia.com\",\n    \"password\": \"password\",\n    \"platform\": \"android\",\n    \"fcm_token\": \"sample_fcm_token_here\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Employee)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"employee@yallamedia.com\",\n    \"password\": \"password\",\n    \"platform\": \"web\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Accountant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"accountant@yallamedia.com\",\n    \"password\": \"password\",\n    \"platform\": \"web\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/auth/me",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/change-password",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"current_password\": \"password\",\n    \"password\": \"newpassword123\",\n    \"password_confirmation\": \"newpassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/auth/profile",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "John Updated", "type": "text" },
+                { "key": "phone", "value": "+9876543210", "type": "text" },
+                { "key": "language", "value": "ar", "type": "text" },
+                { "key": "theme", "value": "dark", "type": "text" },
+                { "key": "avatar", "type": "file", "src": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update FCM Token",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/auth/fcm-token",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"fcm_token\": \"new_fcm_token_value\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/logout",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Campaign Types (Public)",
+      "item": [
+        {
+          "name": "List Campaign Types",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{base_url}}/campaign-types",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Customer - Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/customer/dashboard",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Customer - Ad Accounts",
+      "item": [
+        {
+          "name": "List My Ad Accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/customer/ad-accounts",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Link Ad Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('ad_account_id', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/customer/ad-accounts",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"meta_ad_account_id\": \"act_123456789\",\n    \"name\": \"My Business Account\",\n    \"access_token\": \"EAAxxxxxxx_your_meta_token\",\n    \"currency\": \"USD\",\n    \"timezone\": \"America/New_York\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Show Ad Account",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/customer/ad-accounts/{{ad_account_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Refresh Ad Account Token",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/customer/ad-accounts/{{ad_account_id}}/refresh-token",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"access_token\": \"EAAxxxxxxx_new_token\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Sync Ad Account Data",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/customer/ad-accounts/{{ad_account_id}}/sync",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Remove Ad Account",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/customer/ad-accounts/{{ad_account_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Customer - Campaigns",
+      "item": [
+        {
+          "name": "List My Campaigns",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/customer/campaigns?status=&campaign_type_id=&ad_account_id=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["customer", "campaigns"],
+              "query": [
+                { "key": "status", "value": "", "description": "draft|pending_approval|approved|rejected|active|paused|completed|cancelled" },
+                { "key": "campaign_type_id", "value": "" },
+                { "key": "ad_account_id", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Create Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('campaign_id', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/customer/campaigns",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"campaign_type_id\": 1,\n    \"name\": \"Summer Sale Campaign\",\n    \"description\": \"Promote our summer collection\",\n    \"budget\": 50.00,\n    \"daily_budget\": 10.00,\n    \"start_date\": \"2026-04-10\",\n    \"end_date\": \"2026-04-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Show Campaign",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/customer/campaigns/{{campaign_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Update Campaign",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/customer/campaigns/{{campaign_id}}",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Updated Campaign Name\",\n    \"budget\": 75.00,\n    \"daily_budget\": 15.00\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Campaign Insights",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/customer/campaigns/{{campaign_id}}/insights?date_from=2026-04-01&date_to=2026-04-30",
+              "host": ["{{base_url}}"],
+              "path": ["customer", "campaigns", "{{campaign_id}}", "insights"],
+              "query": [
+                { "key": "date_from", "value": "2026-04-01" },
+                { "key": "date_to", "value": "2026-04-30" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Delete Campaign",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/customer/campaigns/{{campaign_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Customer - Wallet",
+      "item": [
+        {
+          "name": "Get My Wallet",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/customer/wallet",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Get Wallet Transactions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/customer/wallet/transactions?type=&date_from=&date_to=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["customer", "wallet", "transactions"],
+              "query": [
+                { "key": "type", "value": "", "description": "deposit|withdrawal|campaign_spend|refund|adjustment" },
+                { "key": "date_from", "value": "" },
+                { "key": "date_to", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Notifications",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/notifications",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Mark Notification as Read",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/notifications/{{notification_id}}/read",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Mark All as Read",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/notifications/read-all",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Delete Notification",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/notifications/{{notification_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Meta OAuth",
+      "item": [
+        {
+          "name": "Get Meta Auth URL",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/meta/auth-url",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "List Meta Ad Accounts (from API)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/meta/ad-accounts",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Employee - Campaign Management",
+      "description": "Login as Employee, Admin, or Super Admin first",
+      "item": [
+        {
+          "name": "List All Campaigns",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/employee/campaigns?status=&user_id=&search=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["employee", "campaigns"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "user_id", "value": "" },
+                { "key": "search", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "List Pending Campaigns",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/employee/campaigns/pending",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Show Campaign Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Set Campaign Meta Link",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/set-link",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"meta_link\": \"https://www.facebook.com/adsmanager/manage/campaigns?act=123456789&campaign_ids=120200123456789\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Approve Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/approve",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"meta_link\": \"https://www.facebook.com/adsmanager/manage/campaigns?act=123456789&campaign_ids=120200123456789\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/reject",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"reason\": \"Budget too low for the selected targeting. Please increase budget to at least $50.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pause Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/pause",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Resume Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/resume",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Sync Campaign Insights",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/employee/campaigns/{{campaign_id}}/sync",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Accountant - Finance",
+      "description": "Login as Accountant, Admin, or Super Admin first",
+      "item": [
+        {
+          "name": "List All Wallets",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/accountant/wallets?search=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["accountant", "wallets"],
+              "query": [
+                { "key": "search", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "List All Transactions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/accountant/transactions?type=&user_id=&date_from=&date_to=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["accountant", "transactions"],
+              "query": [
+                { "key": "type", "value": "" },
+                { "key": "user_id", "value": "" },
+                { "key": "date_from", "value": "" },
+                { "key": "date_to", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "View Profits",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/accountant/profits?date_from=2026-04-01&date_to=2026-04-30",
+              "host": ["{{base_url}}"],
+              "path": ["accountant", "profits"],
+              "query": [
+                { "key": "date_from", "value": "2026-04-01" },
+                { "key": "date_to", "value": "2026-04-30" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Accountant - Receipts",
+      "item": [
+        {
+          "name": "List Receipts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/accountant/receipts?status=&user_id=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["accountant", "receipts"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "user_id", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Upload Receipt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('receipt_id', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/accountant/receipts",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "user_id", "value": "{{customer_id}}", "type": "text" },
+                { "key": "amount", "value": "250.00", "type": "text" },
+                { "key": "receipt_number", "value": "REC-2026-001", "type": "text" },
+                { "key": "file", "type": "file", "src": "" },
+                { "key": "notes", "value": "Bank transfer receipt for customer balance", "type": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Show Receipt",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/accountant/receipts/{{receipt_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Admin - Dashboard",
+      "description": "Login as Admin or Super Admin first",
+      "item": [
+        {
+          "name": "Get Admin Dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/dashboard",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Admin - User Management",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/admin/users?role=&status=&search=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "users"],
+              "query": [
+                { "key": "role", "value": "", "description": "super_admin|admin|employee|accountant|customer" },
+                { "key": "status", "value": "", "description": "active|inactive|suspended" },
+                { "key": "search", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/admin/users",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"New Employee\",\n    \"email\": \"newemployee@yallamedia.com\",\n    \"password\": \"password123\",\n    \"phone\": \"+1234567890\",\n    \"role\": \"employee\",\n    \"status\": \"active\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Show User",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/users/{{customer_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/admin/users/{{customer_id}}",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Updated Name\",\n    \"status\": \"active\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/admin/users/{{customer_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Admin - Wallet Management",
+      "item": [
+        {
+          "name": "Top Up Customer Balance",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/admin/wallets/top-up",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"user_id\": {{customer_id}},\n    \"amount\": 500.00,\n    \"description\": \"Manual balance top-up\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Admin - Receipt Approval",
+      "item": [
+        {
+          "name": "List All Receipts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/admin/receipts?status=&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "receipts"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "List Pending Receipts",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/receipts/pending",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Approve Receipt",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/admin/receipts/{{receipt_id}}/approve",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Reject Receipt",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/admin/receipts/{{receipt_id}}/reject",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"reason\": \"Receipt image is not clear. Please re-upload a higher quality scan.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Admin - Settings",
+      "item": [
+        {
+          "name": "Get All Settings",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/settings",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Update Settings",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/admin/settings",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"settings\": [\n        { \"key\": \"low_balance_threshold\", \"value\": \"15\", \"type\": \"float\" },\n        { \"key\": \"minimum_balance\", \"value\": \"10\", \"type\": \"float\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "List Campaign Types",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/campaign-types",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Update Campaign Type Rate",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/admin/campaign-types/1",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"rate_per_dollar\": 5,\n    \"display_name\": \"Messages Campaign (Updated)\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Super Admin - Reports",
+      "description": "Login as Super Admin only",
+      "item": [
+        {
+          "name": "Financial Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/admin/reports/financial?date_from=2026-04-01&date_to=2026-04-30",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "reports", "financial"],
+              "query": [
+                { "key": "date_from", "value": "2026-04-01" },
+                { "key": "date_to", "value": "2026-04-30" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Dormant Accounts Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/admin/reports/dormant-accounts?days=30",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "reports", "dormant-accounts"],
+              "query": [{ "key": "days", "value": "30" }]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Zero Balance Accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/reports/zero-balance",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Employee Activity Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/admin/reports/employee-activity?date_from=2026-04-01&date_to=2026-04-30",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "reports", "employee-activity"],
+              "query": [
+                { "key": "date_from", "value": "2026-04-01" },
+                { "key": "date_to", "value": "2026-04-30" }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Employee Activity Logs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/reports/employee-activity/3/logs",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Tasks",
+      "description": "Task distribution system — tasks are auto-assigned to employees based on their employee_type (campaign_linking, campaign_uploading, accounting).",
+      "item": [
+        {
+          "name": "List All Tasks",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tasks?status=pending&type=campaign_linking",
+              "host": ["{{base_url}}"],
+              "path": ["tasks"],
+              "query": [
+                { "key": "status", "value": "pending", "description": "Filter: pending, in_progress, completed, cancelled" },
+                { "key": "type", "value": "campaign_linking", "description": "Filter: campaign_linking, campaign_uploading, accounting" },
+                { "key": "priority", "value": "high", "disabled": true },
+                { "key": "assigned_to", "value": "3", "disabled": true }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "My Tasks (Employee Dashboard)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/my",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Task Stats (Dashboard Widgets)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/stats",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Get Task Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Create Task (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('task_id', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tasks",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Set Meta link for Summer Sale campaign\",\n  \"description\": \"New campaign submitted. Set the Meta campaign link.\",\n  \"type\": \"campaign_linking\",\n  \"priority\": \"high\",\n  \"campaign_id\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Accounting Task (Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tasks",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Process receipt #REC-001\",\n  \"description\": \"New receipt uploaded. Review and process payment.\",\n  \"type\": \"accounting\",\n  \"priority\": \"medium\",\n  \"receipt_id\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Start Task",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tasks/{{task_id}}/start",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        },
+        {
+          "name": "Complete Task",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tasks/{{task_id}}/complete",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Meta link configured and verified.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reassign Task (Admin)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tasks/{{task_id}}/reassign",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_to\": 4\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Task (Admin)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tasks/{{task_id}}/cancel",
+            "header": [{ "key": "Accept", "value": "application/json" }]
+          }
+        }
+      ]
+    }
+  ]
+}

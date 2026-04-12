@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* ── Color Palette ── */
+@theme {
+  --color-navy-900: #0F1627;
+  --color-navy-800: #1B2444;
+  --color-navy-700: #243056;
+  --color-navy-600: #2D3D6B;
+  --color-navy-500: #3A4F85;
+  --color-accent: #F6A623;
+  --color-accent-light: #F8BD5A;
+  --color-accent-dark: #D4890E;
+}
+
+/* ── Global Resets ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-navy-700) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-navy-700);
+  border-radius: 9999px;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #F3F4F6;
+  color: #1F2937;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* ── Smooth Transitions ── */
+a, button, input, select, textarea {
+  transition: all 150ms ease-in-out;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ── Table Zebra ── */
+table tbody tr:nth-child(even) {
+  background-color: #F9FAFB;
+}
+
+/* ── Custom Animations ── */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@utility animate-fade-in {
+  animation: fade-in 0.3s ease-out both;
+}
+
+@utility animate-slide-in {
+  animation: slide-in-left 0.25s ease-out both;
+}
+
+@utility animate-spin-slow {
+  animation: spin-slow 1.5s linear infinite;
+}
