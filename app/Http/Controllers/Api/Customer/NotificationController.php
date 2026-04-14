@@ -15,6 +15,9 @@ class NotificationController extends Controller
         $perPage = min(50, max(5, (int) $request->get('per_page', 15)));
         $paginator = UserNotification::query()
             ->where('user_id', $request->user()->id)
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -43,6 +46,9 @@ class NotificationController extends Controller
         $n = UserNotification::query()
             ->where('user_id', $request->user()->id)
             ->where('id', (string) $id)
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
             ->firstOrFail();
 
         $n->update([
@@ -62,6 +68,9 @@ class NotificationController extends Controller
         UserNotification::query()
             ->where('user_id', $request->user()->id)
             ->where('is_read', false)
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
             ->update([
                 'is_read' => true,
                 'read_at' => now(),
@@ -78,13 +87,16 @@ class NotificationController extends Controller
         $n = UserNotification::query()
             ->where('user_id', $request->user()->id)
             ->where('id', (string) $id)
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
             ->firstOrFail();
 
-        $n->delete();
+        $n->update(['is_active' => false]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Notification deleted',
+            'message' => 'Notification hidden',
             'data' => ['id' => $n->id],
         ]);
     }

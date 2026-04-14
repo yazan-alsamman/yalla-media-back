@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignInsight;
 use App\Models\DailyReportSnapshot;
 use App\Models\Invoice;
+use App\Models\AccountRequest;
 use App\Models\SubscriptionRequest;
 use App\Models\Task;
 use App\Models\TopUpRequest;
@@ -106,6 +107,10 @@ class DailyExecutiveReportJob implements ShouldQueue
             ->whereNull('user_id')
             ->count();
 
+        $accountRequestsPending = AccountRequest::query()
+            ->where('status', 'pending')
+            ->count();
+
         $adAccountsTotal = AdAccount::query()->count();
         $adAccountsPendingLink = AdAccount::query()->where('status', 'pending_link')->count();
 
@@ -132,6 +137,8 @@ class DailyExecutiveReportJob implements ShouldQueue
             'meta_insights_day' => $metaDay,
             'low_balance_wallets' => $lowBalanceWallets,
             'subscription_requests_pending' => $subscriptionRequestsPending,
+            'account_requests_pending' => $accountRequestsPending,
+            'طلبات_إنشاء_حساب_معلقة' => $accountRequestsPending,
             'ad_accounts' => [
                 'total' => $adAccountsTotal,
                 'pending_link' => $adAccountsPendingLink,
@@ -147,13 +154,13 @@ class DailyExecutiveReportJob implements ShouldQueue
 
         $title = 'التقرير اليومي — '.$date;
         $body = sprintf(
-            'عملاء جدد: %d | حملات جديدة: %d | إجمالي حملات: %d | مهام مفتوحة: %d | شحن معلّق: %d | اشتراك معلّق: %d',
+            'عملاء جدد: %d | حملات جديدة: %d | إجمالي حملات: %d | مهام مفتوحة: %d | شحن معلّق: %d | طلبات إنشاء حساب معلّقة: %d',
             $newCustomers,
             $newCampaigns,
             $totalCampaigns,
             $openTasks,
             $pendingTopUps,
-            $subscriptionRequestsPending
+            $accountRequestsPending
         );
 
         User::query()

@@ -32,6 +32,7 @@ class Task extends Model
         'workflow_instance_id',
         'workflow_stage_id',
         'subscription_request_id',
+        'account_request_id',
         'priority_source',
         'priority_set_by',
         'priority_locked_at',
@@ -92,6 +93,11 @@ class Task extends Model
     public function subscriptionRequest(): BelongsTo
     {
         return $this->belongsTo(SubscriptionRequest::class, 'subscription_request_id');
+    }
+
+    public function accountRequest(): BelongsTo
+    {
+        return $this->belongsTo(AccountRequest::class, 'account_request_id');
     }
 
     public function prioritySetBy(): BelongsTo

@@ -9,6 +9,7 @@ use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Events\TopUpRequested;
 use App\Services\TaskAutomationService;
+use App\Services\CustomerWalletBalanceStatus;
 use App\Services\WalletLowBalanceNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,11 @@ class WalletController extends Controller
             ->where('type', 'deposit')
             ->sum('amount');
 
+        $pendingTopUpRequests = TopUpRequest::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'pending')
+            ->sum('amount');
+
         $startOfMonth = Carbon::now()->startOfMonth();
         $spendThisMonth = Transaction::query()
             ->where('wallet_id', $wallet->id)
@@ -47,17 +53,23 @@ class WalletController extends Controller
             ->whereIn('type', ['withdrawal', 'campaign_spend'])
             ->sum('amount');
 
-        WalletLowBalanceNotifier::maybeNotify((int) $request->user()->id, (float) $wallet->balance);
-
         $u = $request->user();
+        $health = CustomerWalletBalanceStatus::compute($u, $wallet);
+
+        WalletLowBalanceNotifier::maybeNotify((int) $u->id, (float) $wallet->balance);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'balance' => (float) $wallet->balance,
-                'pending_balance' => (float) $pending,
+                'pending_balance' => (float) $pending + (float) $pendingTopUpRequests,
                 'spending_this_month' => (float) $spendThisMonth,
                 'customer_tier' => $u->customer_tier ?? 'normal',
+                'active_campaigns_daily_total' => $health['active_campaigns_daily_total'],
+                'required_minimum_balance' => $health['required_minimum_balance'],
+                'balance_status' => $health['balance_status'],
+                'is_balance_critical' => $health['is_balance_critical'],
+                'is_low_credit' => $health['is_low_credit'],
             ],
         ]);
     }

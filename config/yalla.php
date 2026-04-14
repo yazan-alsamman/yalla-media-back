@@ -5,6 +5,13 @@ return [
     'allow_customer_self_register' => filter_var(env('YALLA_ALLOW_CUSTOMER_SELF_REGISTER', false), FILTER_VALIDATE_BOOL),
 
     'low_balance_threshold' => (float) env('LOW_BALANCE_THRESHOLD', 15),
+
+    /** Commission applied to customer-entered campaign base budget (e.g. 0.30 = +30%). */
+    'campaign_commission_rate' => (float) env('YALLA_CAMPAIGN_COMMISSION_RATE', 0.30),
+
+    /** Minimum customer daily budget (USD) before commission. */
+    'campaign_min_daily_budget' => (float) env('YALLA_CAMPAIGN_MIN_DAILY_BUDGET', 10),
+
     'inactive_user_days' => (int) env('INACTIVE_USER_DAYS', 30),
     'task_sla_hours' => (int) env('TASK_SLA_HOURS', 48),
     'campaign_insights_sync_minutes' => (int) env('CAMPAIGN_INSIGHTS_SYNC_MINUTES', 5),

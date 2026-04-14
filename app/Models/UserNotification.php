@@ -21,6 +21,7 @@ class UserNotification extends Model
         'channel',
         'is_read',
         'read_at',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -28,6 +29,7 @@ class UserNotification extends Model
         return [
             'data' => 'array',
             'is_read' => 'boolean',
+            'is_active' => 'boolean',
             'read_at' => 'datetime',
         ];
     }

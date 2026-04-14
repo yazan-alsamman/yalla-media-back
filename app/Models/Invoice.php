@@ -11,6 +11,8 @@ class Invoice extends Model
         'user_id',
         'invoice_number',
         'amount',
+        'base_amount',
+        'commission_amount',
         'currency',
         'status',
         'title',
@@ -22,6 +24,8 @@ class Invoice extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'base_amount' => 'decimal:2',
+            'commission_amount' => 'decimal:2',
             'issued_at' => 'datetime',
         ];
     }

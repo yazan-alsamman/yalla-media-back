@@ -7,13 +7,13 @@ use App\Http\Controllers\Api\Customer\NotificationController;
 use App\Http\Controllers\Controller;
 use App\Models\AdAccount;
 use App\Models\Campaign;
+use App\Models\AccountRequest;
 use App\Models\SubscriptionRequest;
 use App\Models\Task;
 use App\Models\TopUpRequest;
 use App\Models\User;
 use App\Jobs\SendNotificationJob;
 use App\Services\ActivityLogService;
-use App\Services\EmployeeCampaignPayloadService;
 use App\Services\TaskAutomationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +28,35 @@ class TaskController extends Controller
         if (! $c) {
             return null;
         }
-        EmployeeCampaignPayloadService::loadAggregatesOnModel($c);
+        $c->loadMissing(['user:id,name,email', 'adAccount', 'campaignType']);
 
-        return EmployeeCampaignPayloadService::serialize($c);
+        return [
+            'id' => $c->id,
+            'user_id' => $c->user_id,
+            'customer_name' => $c->user?->name,
+            'customer_email' => $c->user?->email,
+            'ad_account_id' => $c->ad_account_id,
+            'campaign_type_id' => $c->campaign_type_id,
+            'campaign_type' => $c->campaignType ? [
+                'id' => $c->campaignType->id,
+                'name' => $c->campaignType->name,
+                'display_name' => $c->campaignType->display_name ?? $c->campaignType->name,
+            ] : null,
+            'name' => $c->name,
+            'description' => $c->description,
+            'budget' => (float) $c->budget,
+            'commission_amount' => $c->commission_amount !== null ? (float) $c->commission_amount : null,
+            'total_amount' => $c->total_amount !== null ? (float) $c->total_amount : null,
+            'daily_budget' => $c->daily_budget !== null ? (float) $c->daily_budget : null,
+            'start_date' => $c->start_date?->toDateString(),
+            'end_date' => $c->end_date?->toDateString(),
+            'status' => $c->status,
+            'meta_link' => $c->meta_link,
+            'meta_campaign_id' => $c->meta_campaign_id,
+            'reject_reason' => $c->rejection_reason,
+            'created_at' => $c->created_at?->toIso8601String(),
+            'updated_at' => $c->updated_at?->toIso8601String(),
+        ];
     }
 
     private function serializeSubscriptionNested(?SubscriptionRequest $r): ?array
@@ -45,6 +71,23 @@ class TaskController extends Controller
             'email' => $r->email,
             'phone' => $r->phone,
             'notes' => $r->notes,
+            'status' => $r->status,
+            'user_id' => $r->user_id,
+            'reject_reason' => $r->reject_reason,
+            'created_at' => $r->created_at?->toIso8601String(),
+        ];
+    }
+
+    private function serializeAccountRequestNested(?AccountRequest $r): ?array
+    {
+        if (! $r) {
+            return null;
+        }
+
+        return [
+            'id' => $r->id,
+            'full_name' => $r->full_name,
+            'whatsapp' => $r->whatsapp,
             'status' => $r->status,
             'user_id' => $r->user_id,
             'reject_reason' => $r->reject_reason,
@@ -101,6 +144,7 @@ class TaskController extends Controller
             'creator',
             'topUpRequest',
             'subscriptionRequest',
+            'accountRequest',
         ]);
         if ($t->creator) {
             $t->creator->loadMissing('roles');
@@ -128,6 +172,7 @@ class TaskController extends Controller
             'transaction_id' => $t->transaction_id,
             'top_up_request_id' => $t->top_up_request_id,
             'subscription_request_id' => $t->subscription_request_id,
+            'account_request_id' => $t->account_request_id,
             'workflow_instance_id' => $t->workflow_instance_id,
             'workflow_stage_id' => $t->workflow_stage_id,
             'notes' => $t->notes,
@@ -138,6 +183,7 @@ class TaskController extends Controller
             'ad_account' => $this->serializeAdAccountNested($t->adAccount),
             'top_up_request' => $this->serializeTopUpNested($t->topUpRequest),
             'subscription_request' => $this->serializeSubscriptionNested($t->subscriptionRequest),
+            'account_request' => $this->serializeAccountRequestNested($t->accountRequest),
         ];
     }
 
@@ -186,7 +232,7 @@ class TaskController extends Controller
         }
 
         if ($this->isAdminClientScope($user)) {
-            return $query->whereIn('type', ['subscription_intake', 'account_provisioning']);
+            return $query->whereIn('type', ['subscription_intake', 'account_provisioning', 'account_request_review']);
         }
 
         if ($user->hasAnyRole(['employee', 'accountant'])) {
@@ -213,7 +259,7 @@ class TaskController extends Controller
         }
 
         if ($this->isAdminClientScope($viewer)) {
-            return in_array($task->type, ['subscription_intake', 'account_provisioning'], true);
+            return in_array($task->type, ['subscription_intake', 'account_provisioning', 'account_request_review'], true);
         }
 
         if ($viewer->hasAnyRole(['employee', 'accountant'])) {
@@ -242,7 +288,7 @@ class TaskController extends Controller
             return;
         }
         if ($this->isAdminClientScope($user)) {
-            if (! in_array($task->type, ['subscription_intake', 'account_provisioning'], true)) {
+            if (! in_array($task->type, ['subscription_intake', 'account_provisioning', 'account_request_review'], true)) {
                 abort(403, 'ليست لديك صلاحية لهذه المهمة.');
             }
 

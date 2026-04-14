@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\Accountant;
 
 use App\Http\Controllers\Controller;
 use App\Models\TopUpMethod;
-use App\Models\TopUpRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -120,18 +119,12 @@ class TopUpMethodController extends Controller
     {
         $m = TopUpMethod::query()->findOrFail((int) $id);
 
-        if (TopUpRequest::query()->where('top_up_method_id', $m->id)->exists()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'لا يمكن الحذف: الطريقة مرتبطة بطلبات شحن. عطّلها بدلًا من ذلك.',
-            ], 422);
-        }
-
-        $m->delete();
+        $m->is_active = false;
+        $m->save();
 
         return response()->json([
             'success' => true,
-            'message' => 'Deleted',
+            'message' => 'Method disabled',
         ]);
     }
 }

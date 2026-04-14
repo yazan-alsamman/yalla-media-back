@@ -21,6 +21,8 @@ class Campaign extends Model
         'description',
         'status',
         'budget',
+        'commission_amount',
+        'total_amount',
         'daily_budget',
         'amount_spent',
         'start_date',
@@ -32,12 +34,16 @@ class Campaign extends Model
         'reviewed_by',
         'reviewed_at',
         'last_synced_at',
+        'billing_prepaid_at',
+        'commission_collected_at',
     ];
 
     protected function casts(): array
     {
         return [
             'budget' => 'decimal:2',
+            'commission_amount' => 'decimal:2',
+            'total_amount' => 'decimal:2',
             'daily_budget' => 'decimal:2',
             'amount_spent' => 'decimal:2',
             'start_date' => 'date',
@@ -46,6 +52,8 @@ class Campaign extends Model
             'creatives' => 'array',
             'reviewed_at' => 'datetime',
             'last_synced_at' => 'datetime',
+            'billing_prepaid_at' => 'datetime',
+            'commission_collected_at' => 'datetime',
         ];
     }
 

@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\Admin\SubscriptionRequestAdminController;
 use App\Http\Controllers\Api\Admin\SystemMaintenanceController;
 use App\Http\Controllers\Api\Admin\UserManagementController;
 use App\Http\Controllers\Api\Admin\WalletManagementController;
+use App\Http\Controllers\Api\Admin\AccountRequestAdminController;
 use App\Http\Controllers\Api\Admin\AdAccountDirectoryController;
 use App\Http\Controllers\Api\Admin\InvoiceDirectoryController;
 use App\Http\Controllers\Api\Customer\BillController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\Api\MetaApiController;
 use App\Http\Controllers\Api\MetaOAuthController;
 use App\Http\Controllers\Api\MetaStaffInsightController;
 use App\Http\Controllers\Api\MetaWebhookController;
+use App\Http\Controllers\Api\AccountRequestController;
 use App\Http\Controllers\Api\SubscriptionRequestController;
 use App\Http\Controllers\Api\UnifiedDashboardController;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +48,7 @@ Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 
 Route::post('/subscription-requests', [SubscriptionRequestController::class, 'store']);
+Route::post('/account-requests', [AccountRequestController::class, 'store']);
 
 Route::get('/campaign-types', [CampaignTypeController::class, 'index']);
 
@@ -211,10 +214,16 @@ Route::middleware(['auth:sanctum', 'check_status'])->group(function () {
         Route::post('/subscription-requests/{id}/link-user', [SubscriptionRequestAdminController::class, 'linkUser']);
         Route::post('/subscription-requests/{id}/reject', [SubscriptionRequestAdminController::class, 'reject']);
 
+        Route::get('/account-requests', [AccountRequestAdminController::class, 'index']);
+        Route::post('/account-requests/{id}/accept', [AccountRequestAdminController::class, 'accept']);
+        Route::post('/account-requests/{id}/reject', [AccountRequestAdminController::class, 'reject']);
+
         Route::post('/wallets/top-up', [WalletManagementController::class, 'topUp']);
     });
 
     Route::middleware(['role:super_admin'])->prefix('admin')->group(function () {
+
+        Route::post('/account-requests', [AccountRequestAdminController::class, 'store']);
 
         Route::get('/wallets/pending-requests', [WalletManagementController::class, 'pendingRequests']);
         Route::post('/wallets/pending-requests/{id}/approve', [WalletManagementController::class, 'approvePendingRequest']);

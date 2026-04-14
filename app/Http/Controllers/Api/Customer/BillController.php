@@ -45,6 +45,8 @@ class BillController extends Controller
             'id' => $inv->id,
             'invoice_number' => $inv->invoice_number,
             'amount' => (float) $inv->amount,
+            'base_amount' => $inv->base_amount !== null ? (float) $inv->base_amount : null,
+            'commission_amount' => $inv->commission_amount !== null ? (float) $inv->commission_amount : null,
             'currency' => $inv->currency,
             'status' => $inv->status,
             'title' => $inv->title,

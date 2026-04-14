@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Api\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\AdAccount;
 use App\Models\Campaign;
-use App\Models\CampaignInsight;
-use App\Models\User;
 use App\Models\Wallet;
+use App\Models\CampaignInsight;
 use App\Events\CampaignCreated;
+use App\Services\CampaignPricing;
 use App\Services\Meta\MetaInsightsSyncService;
 use App\Services\TaskAutomationService;
 use Carbon\CarbonInterface;
@@ -90,33 +90,7 @@ class CampaignController extends Controller
         return (int) $today->diffInDays($endDay);
     }
 
-    private function walletBalanceForUserId(int $userId): float
-    {
-        $w = Wallet::query()->where('user_id', $userId)->first();
-
-        return $w ? (float) $w->balance : 0.0;
-    }
-
-    /**
-     * Active campaign cannot afford next daily charge (non-VVIP customers only).
-     */
-    private function insufficientBalanceForContinuation(Campaign $c, float $walletBalance, User $customer): bool
-    {
-        if ($c->status !== 'active') {
-            return false;
-        }
-        $daily = (float) ($c->daily_budget ?? 0);
-        if ($daily <= 0) {
-            return false;
-        }
-        if ($customer->customer_tier === 'vvip' && $customer->hasRole('customer')) {
-            return false;
-        }
-
-        return $walletBalance < $daily;
-    }
-
-    private function campaignToArray(Campaign $c, float $customerWalletBalance, User $customer): array
+    private function campaignToArray(Campaign $c): array
     {
         $platform = strtolower((string) ($c->adAccount?->platform ?? 'facebook'));
         if ($platform === '') {
@@ -125,13 +99,19 @@ class CampaignController extends Controller
 
         $c->loadMissing('campaignType');
 
+        $base = (float) ($c->budget ?? 0);
+        $commission = $c->commission_amount !== null ? (float) $c->commission_amount : 0.0;
+        $total = $c->total_amount !== null ? (float) $c->total_amount : $base;
+
         return [
             'id' => $c->id,
             'name' => $c->name,
             'status' => (string) $c->status,
             'createdAt' => $c->created_at?->toDateString(),
             'dailyBudget' => (float) ($c->daily_budget ?? 0),
-            'budget' => (float) ($c->budget ?? 0),
+            'budget' => $base,
+            'commissionAmount' => $commission,
+            'totalAmount' => $total,
             'totalSpending' => (float) ($c->amount_spent ?? 0),
             'daysLeft' => $this->campaignDaysLeft($c),
             'clicks' => (int) ($c->insights_sum_clicks ?? 0),
@@ -144,7 +124,6 @@ class CampaignController extends Controller
                 'name' => $c->campaignType->name,
                 'display_name' => $c->campaignType->display_name ?? $c->campaignType->name,
             ] : null,
-            'insufficient_balance_for_continuation' => $this->insufficientBalanceForContinuation($c, $customerWalletBalance, $customer),
         ];
     }
 
@@ -164,9 +143,7 @@ class CampaignController extends Controller
             $query->whereIn('status', $statuses);
         }
 
-        $user = $request->user();
-        $bal = $this->walletBalanceForUserId((int) $user->id);
-        $data = $query->get()->map(fn (Campaign $c) => $this->campaignToArray($c, $bal, $user))->values();
+        $data = $query->get()->map(fn (Campaign $c) => $this->campaignToArray($c))->values();
 
         return response()->json([
             'success' => true,
@@ -176,13 +153,15 @@ class CampaignController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $minDaily = CampaignPricing::minDailyBudget();
+
         $payload = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'campaign_type_id' => ['required', 'integer', 'exists:campaign_types,id'],
             'ad_account_id' => ['nullable', 'integer', 'exists:ad_accounts,id'],
             'description' => ['nullable', 'string'],
             'budget' => ['required', 'numeric', 'min:0.01'],
-            'daily_budget' => ['required', 'numeric', 'min:0.01'],
+            'daily_budget' => ['required', 'numeric', 'min:'.$minDaily],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
         ]);
@@ -207,23 +186,25 @@ class CampaignController extends Controller
             $budget = $daily;
         }
 
-        $authUser = $request->user();
-        $wallet = Wallet::query()->firstOrCreate(
-            ['user_id' => $authUser->id],
-            [
-                'balance' => 0,
-                'total_deposited' => 0,
-                'total_spent' => 0,
-                'currency' => 'USD',
-            ]
-        );
-        $balance = (float) $wallet->balance;
-        // VVIP may run with negotiated balance rules; all other customers need full campaign budget available upfront.
-        $isVvip = $authUser->customer_tier === 'vvip' && $authUser->hasRole('customer');
-        if (! $isVvip && $balance < $budget) {
-            throw ValidationException::withMessages([
-                'budget' => ['رصيدك غير كافي لإنشاء هذه الحملة'],
-            ]);
+        $pricing = CampaignPricing::fromBaseBudget($budget);
+        $user = $request->user();
+        $user->loadMissing('roles');
+        $isVvip = $user->customer_tier === 'vvip' && $user->hasRole('customer');
+        if (! $isVvip) {
+            $wallet = Wallet::query()->firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'balance' => 0,
+                    'total_deposited' => 0,
+                    'total_spent' => 0,
+                    'currency' => 'USD',
+                ]
+            );
+            if ((float) $wallet->balance < $pricing['commission']) {
+                throw ValidationException::withMessages([
+                    'budget' => ['الرصيد غير كافٍ لتغطية عمولة المنصة عند التفعيل: '.number_format($pricing['commission'], 2).' USD. الميزانية الإعلانية تُخصم يومياً أثناء تشغيل الحملة.'],
+                ]);
+            }
         }
 
         $start = $payload['start_date'] ?? now()->toDateString();
@@ -236,7 +217,9 @@ class CampaignController extends Controller
             'name' => $payload['name'],
             'description' => $payload['description'] ?? null,
             'status' => 'pending_linking',
-            'budget' => $budget,
+            'budget' => $pricing['base'],
+            'commission_amount' => $pricing['commission'],
+            'total_amount' => $pricing['total'],
             'daily_budget' => $daily > 0 ? $daily : null,
             'amount_spent' => 0,
             'start_date' => $start,
@@ -255,7 +238,7 @@ class CampaignController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Campaign created',
-            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $authUser->id), $authUser),
+            'data' => $this->campaignToArray($campaign),
         ], 201);
     }
 
@@ -268,11 +251,9 @@ class CampaignController extends Controller
             ->withSum('insights', 'impressions')
             ->findOrFail($id);
 
-        $user = $request->user();
-
         return response()->json([
             'success' => true,
-            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $user->id), $user),
+            'data' => $this->campaignToArray($campaign),
         ]);
     }
 
@@ -282,10 +263,12 @@ class CampaignController extends Controller
             ->where('user_id', $request->user()->id)
             ->findOrFail($id);
 
+        $minDaily = CampaignPricing::minDailyBudget();
+
         $payload = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
             'budget' => ['nullable', 'numeric', 'min:0'],
-            'daily_budget' => ['nullable', 'numeric', 'min:0'],
+            'daily_budget' => ['nullable', 'numeric', 'min:'.$minDaily],
             'status' => ['sometimes', 'string', 'max:32'],
         ]);
 
@@ -305,6 +288,13 @@ class CampaignController extends Controller
             }
         }
 
+        if (array_key_exists('budget', $payload) && $payload['budget'] !== null) {
+            $p = CampaignPricing::fromBaseBudget((float) $payload['budget']);
+            $payload['budget'] = $p['base'];
+            $payload['commission_amount'] = $p['commission'];
+            $payload['total_amount'] = $p['total'];
+        }
+
         $campaign->update($payload);
         $campaign->refresh();
         $campaign->load('adAccount');
@@ -316,12 +306,10 @@ class CampaignController extends Controller
             TaskAutomationService::syncCampaignReviewTask($campaign);
         }
 
-        $user = $request->user();
-
         return response()->json([
             'success' => true,
             'message' => 'Campaign updated',
-            'data' => $this->campaignToArray($campaign, $this->walletBalanceForUserId((int) $user->id), $user),
+            'data' => $this->campaignToArray($campaign),
         ]);
     }
 
@@ -331,11 +319,19 @@ class CampaignController extends Controller
             ->where('user_id', $request->user()->id)
             ->findOrFail($id);
 
-        $campaign->delete();
+        $locked = ['active', 'paused', 'completed', 'cancelled', 'rejected'];
+        if (in_array((string) $campaign->status, $locked, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن إلغاء هذه الحملة من التطبيق في حالتها الحالية.',
+            ], 422);
+        }
+
+        $campaign->update(['status' => 'cancelled']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Campaign deleted',
+            'message' => 'تم إلغاء الحملة.',
             'data' => ['id' => $id],
         ]);
     }

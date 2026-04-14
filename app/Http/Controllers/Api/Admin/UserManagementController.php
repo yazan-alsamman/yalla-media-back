@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\CustomerWalletBalanceStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -77,10 +79,76 @@ class UserManagementController extends Controller
             });
         }
 
+        if ($request->filled('balance_risk')) {
+            $risk = $request->string('balance_risk');
+            $threshold = (float) config('yalla.low_balance_threshold', 15);
+            $activeStatus = 'active';
+
+            if (in_array($risk, ['critical', 'low', 'any'], true)) {
+                $query->whereHas('roles', function ($q) {
+                    $q->where('name', 'customer');
+                })->whereHas('wallet');
+            }
+
+            if ($risk === 'critical') {
+                $query->whereHas('wallet', function ($w) {
+                    $w->where('balance', '<=', 0);
+                })->where(function ($q) {
+                    $q->whereNull('customer_tier')->orWhere('customer_tier', '!=', 'vvip');
+                });
+            } elseif ($risk === 'low') {
+                $query->whereHas('wallet', function ($w) use ($threshold, $activeStatus) {
+                    $w->where('balance', '>', 0)
+                        ->whereRaw(
+                            'wallets.balance < GREATEST(?, COALESCE((SELECT SUM(campaigns.daily_budget) FROM campaigns WHERE campaigns.user_id = wallets.user_id AND campaigns.status = ? AND campaigns.deleted_at IS NULL AND campaigns.daily_budget IS NOT NULL AND campaigns.daily_budget > 0), 0))',
+                            [$threshold, $activeStatus]
+                        );
+                })->where(function ($q) {
+                    $q->whereNull('customer_tier')->orWhere('customer_tier', '!=', 'vvip');
+                });
+            } elseif ($risk === 'any') {
+                $query->where(function ($outer) use ($threshold, $activeStatus) {
+                    $outer->where(function ($crit) {
+                        $crit->whereHas('wallet', function ($w) {
+                            $w->where('balance', '<=', 0);
+                        })->where(function ($q) {
+                            $q->whereNull('customer_tier')->orWhere('customer_tier', '!=', 'vvip');
+                        });
+                    })->orWhere(function ($low) use ($threshold, $activeStatus) {
+                        $low->whereHas('wallet', function ($w) use ($threshold, $activeStatus) {
+                            $w->where('balance', '>', 0)
+                                ->whereRaw(
+                                    'wallets.balance < GREATEST(?, COALESCE((SELECT SUM(campaigns.daily_budget) FROM campaigns WHERE campaigns.user_id = wallets.user_id AND campaigns.status = ? AND campaigns.deleted_at IS NULL AND campaigns.daily_budget IS NOT NULL AND campaigns.daily_budget > 0), 0))',
+                                    [$threshold, $activeStatus]
+                                );
+                        })->where(function ($q) {
+                            $q->whereNull('customer_tier')->orWhere('customer_tier', '!=', 'vvip');
+                        });
+                    });
+                });
+            }
+        }
+
         $perPage = min(100, max(5, (int) $request->get('per_page', 20)));
         $paginator = $query->orderByDesc('created_at')->paginate($perPage);
 
-        $data = collect($paginator->items())->map(fn (User $user) => $this->serializeUser($user))->values();
+        $items = $paginator->items();
+        $ids = collect($items)->pluck('id')->all();
+        $dailyByUser = [];
+        if ($ids !== []) {
+            $dailyByUser = Campaign::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', 'active')
+                ->whereNotNull('daily_budget')
+                ->where('daily_budget', '>', 0)
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(daily_budget) as daily_sum')
+                ->pluck('daily_sum', 'user_id')
+                ->map(fn ($v) => (float) $v)
+                ->all();
+        }
+
+        $data = collect($items)->map(fn (User $user) => $this->serializeUser($user, $dailyByUser))->values();
 
         return response()->json([
             'success' => true,
@@ -304,21 +372,39 @@ class UserManagementController extends Controller
             ], 422);
         }
 
-        $user->delete();
+        $user->status = 'inactive';
+        $user->save();
 
         return response()->json([
             'success' => true,
-            'message' => 'User deleted',
+            'message' => 'User disabled',
         ]);
     }
 
-    private function serializeUser(User $user): array
+    /**
+     * @param  array<int, float>  $activeDailyByUserId
+     */
+    private function serializeUser(User $user, array $activeDailyByUserId = []): array
     {
         $user->loadMissing(['roles', 'wallet']);
 
         $roleName = $user->roles->first()?->name ?? 'customer';
 
-        return [
+        $balance = $user->wallet ? (float) $user->wallet->balance : 0.0;
+        $health = null;
+        if ($user->hasRole('customer') && $user->wallet) {
+            if (array_key_exists($user->id, $activeDailyByUserId)) {
+                $health = CustomerWalletBalanceStatus::computeFromDailyTotal(
+                    $user,
+                    $user->wallet,
+                    (float) $activeDailyByUserId[$user->id]
+                );
+            } else {
+                $health = CustomerWalletBalanceStatus::compute($user, $user->wallet);
+            }
+        }
+
+        $out = [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
@@ -327,9 +413,19 @@ class UserManagementController extends Controller
             'status' => $user->status,
             'employee_type' => $user->employee_type,
             'customer_tier' => $user->hasRole('customer') ? ($user->customer_tier ?? 'normal') : null,
-            'balance' => $user->wallet ? (float) $user->wallet->balance : 0.0,
+            'balance' => $balance,
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'created_at' => $user->created_at->toIso8601String(),
         ];
+
+        if ($health !== null) {
+            $out['active_campaigns_daily_total'] = $health['active_campaigns_daily_total'];
+            $out['required_minimum_balance'] = $health['required_minimum_balance'];
+            $out['balance_status'] = $health['balance_status'];
+            $out['is_balance_critical'] = $health['is_balance_critical'];
+            $out['is_low_credit'] = $health['is_low_credit'];
+        }
+
+        return $out;
     }
 }

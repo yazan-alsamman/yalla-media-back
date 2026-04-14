@@ -9,6 +9,8 @@ use App\Jobs\SendNotificationJob;
 use App\Models\Campaign;
 use App\Models\CampaignInsight;
 use App\Models\AdAccount;
+use App\Exceptions\InsufficientBalanceException;
+use App\Services\CampaignPrepaidBillingService;
 use App\Services\EmployeeCampaignPayloadService;
 use App\Services\Meta\MetaCampaignGraphService;
 use App\Services\TaskAutomationService;
@@ -112,6 +114,17 @@ class CampaignManagementController extends Controller
             ], 422);
         }
 
+        try {
+            CampaignPrepaidBillingService::chargeOnActivation($campaign, (int) $request->user()->id);
+        } catch (InsufficientBalanceException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        $campaign->refresh();
+
         $campaign->update([
             'status' => 'active',
             'meta_link' => $data['meta_link'] ?? $campaign->meta_link,
@@ -197,6 +210,17 @@ class CampaignManagementController extends Controller
             }
             $adId = $acc->id;
         }
+
+        try {
+            CampaignPrepaidBillingService::chargeOnActivation($campaign, (int) $request->user()->id);
+        } catch (InsufficientBalanceException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        $campaign->refresh();
 
         $campaign->update([
             'status' => 'active',
@@ -351,11 +375,14 @@ class CampaignManagementController extends Controller
         }
 
         $campaign = Campaign::query()->findOrFail((int) $id);
-        $campaign->delete();
+        $campaign->update([
+            'status' => 'cancelled',
+            'rejection_reason' => $campaign->rejection_reason ?? 'Disabled by administrator',
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Campaign deleted',
+            'message' => 'Campaign disabled',
         ]);
     }
 }

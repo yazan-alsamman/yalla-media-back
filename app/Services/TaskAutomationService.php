@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendNotificationJob;
+use App\Models\AccountRequest;
 use App\Models\AdAccount;
 use App\Models\Campaign;
 use App\Models\Receipt;
@@ -477,6 +478,68 @@ class TaskAutomationService
             ->update([
                 'status' => 'completed',
                 'completed_at' => now(),
+            ]);
+    }
+
+    public static function syncAccountRequestTask(AccountRequest $row): void
+    {
+        $assignee = self::firstAdminUser();
+        if (! $assignee) {
+            return;
+        }
+
+        $exists = Task::query()
+            ->where('account_request_id', $row->id)
+            ->where('type', 'account_request_review')
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        $task = Task::create([
+            'title' => 'طلب إنشاء حساب — '.$row->full_name,
+            'description' => json_encode([
+                'account_request_id' => $row->id,
+                'full_name' => $row->full_name,
+                'whatsapp' => $row->whatsapp,
+            ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+            'type' => 'account_request_review',
+            'status' => 'pending',
+            'priority' => 'high',
+            'assigned_to' => $assignee->id,
+            'account_request_id' => $row->id,
+            'created_by' => null,
+            'due_date' => self::taskSlaDue(),
+        ]);
+
+        self::notifyTaskAssigned($task, $assignee);
+    }
+
+    public static function completeAccountRequestTasks(int $accountRequestId): void
+    {
+        Task::query()
+            ->where('account_request_id', $accountRequestId)
+            ->where('type', 'account_request_review')
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->update([
+                'status' => 'completed',
+                'completed_at' => now(),
+                'notes' => 'تم قبول الطلب وإنشاء الحساب',
+            ]);
+    }
+
+    public static function cancelAccountRequestTasks(int $accountRequestId, ?string $reason = null): void
+    {
+        $note = $reason ? 'مرفوض: '.$reason : 'مرفوض';
+
+        Task::query()
+            ->where('account_request_id', $accountRequestId)
+            ->where('type', 'account_request_review')
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->update([
+                'status' => 'cancelled',
+                'notes' => $note,
             ]);
     }
 }

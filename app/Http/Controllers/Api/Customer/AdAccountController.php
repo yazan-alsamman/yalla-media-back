@@ -133,11 +133,11 @@ class AdAccountController extends Controller
             ->where('user_id', $request->user()->id)
             ->findOrFail($id);
 
-        $account->delete();
+        $account->update(['status' => 'inactive']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Ad account deleted',
+            'message' => 'Ad account disabled',
             'data' => ['id' => (int) $id],
         ]);
     }
